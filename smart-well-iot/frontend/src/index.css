@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+@keyframes wave-slide {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes pump-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-wave-slow {
+  animation: wave-slide 4.5s linear infinite;
+}
+
+.animate-wave-fast {
+  animation: wave-slide 2.8s linear infinite;
+}
+
+.animate-pump-spin {
+  animation: pump-spin 1.1s linear infinite;
+}

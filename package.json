@@ -1,0 +1,10 @@
+{
+  "name": "smart-well-iot-workspace",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix smart-well-iot/frontend run dev",
+    "build": "npm --prefix smart-well-iot/frontend run build",
+    "lint": "npm --prefix smart-well-iot/frontend run lint",
+    "preview": "npm --prefix smart-well-iot/frontend run preview"
+  }
+}
