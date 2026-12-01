@@ -1,40 +1,39 @@
 # Smart Well IoT — ESP32 Firmware (MQTT)
 
-Firmware Arduino C++ untuk ESP32 DevKit yang menjalankan seluruh logika kontrol dan proteksi pompa air secara otonom serta berkomunikasi dua arah dengan React Dashboard melalui **MQTT** (`broker.emqx.io` port `1883`).
+Firmware Arduino C++ untuk ESP32 yang menjalankan logika monitoring ketinggian air dan proteksi pompa secara otonom, serta berkomunikasi dua arah dengan React Dashboard melalui **MQTT** (`broker.emqx.io` port TCP `1883`).
 
-## Pinout Hardware Aktual (Tanpa OLED & Tanpa YF-S201)
+## Wiring Hardware Aktual (Tanpa OLED & Tanpa Sensor Flow)
 
-| Komponen | Pin ESP32 | Keterangan |
-| :--- | :---: | :--- |
-| HC-SR04 `TRIG` | `GPIO 33` | Trigger pulsa ultrasonik |
-| HC-SR04 `ECHO` | `GPIO 32` | Echo input *(gunakan voltage divider 5V → 3.3V jika sensor 5V)* |
-| Relay Pompa | `GPIO 26` | Kontrol relay pompa (**Active HIGH**, `RELAY_ACTIVE_HIGH = true`) |
-| LED Indikator Hijau | `GPIO 14` | Menyala saat tandon penuh aman (`FULL`, pompa `OFF`, tanpa alarm) |
-| LED Indikator Merah | `GPIO 27` | Menyala saat mengisi, level belum penuh, atau terdapat alarm |
+| Komponen | Pin Komponen | Pin ESP32 | Keterangan |
+| :--- | :---: | :---: | :--- |
+| **Ultrasonik HC-SR04** | `VCC` | `5V` (`VIN`) | Catu daya sensor |
+| **Ultrasonik HC-SR04** | `GND` | `GND` | Ground bersama |
+| **Ultrasonik HC-SR04** | `TRIG` | `GPIO 33` | Trigger pulsa ultrasonik |
+| **Ultrasonik HC-SR04** | `ECHO` | `GPIO 32` | Echo input *(gunakan voltage divider 5V → 3.3V bila diperlukan)* |
+| **Relay Pompa** | `IN` | `GPIO 26` | Kontrol relay pompa (**Active-HIGH**) |
+| **LED Indikator Hijau** | `Anoda (+)` | `GPIO 14` | Menyala saat tangki penuh (`100%`) & aman |
+| **LED Indikator Merah** | `Anoda (+)` | `GPIO 27` | Menyala saat tangki belum penuh, mengisi, atau alarm aktif |
 
-> **Catatan:** Firmware tidak menggunakan sensor aliran air fisik YF-S201. Deteksi *dry-run* mengandalkan kenaikan persentase ketinggian air (`MIN_LEVEL_RISE_PCT = 2.0%`) selama jendela waktu `DEFAULT_DRY_RUN_MS` (`8000 ms`).
+## Logika Keselamatan Lokal
 
-## Dependensi Library Arduino
+- **Filter Median 7 Sampel** pada pembacaan sensor HC-SR04 untuk meredam lonjakan pembacaan.
+- **Kontrol Otomatis (`AUTO`):** Pompa menyala saat level air `<= 15%` dan berhenti saat level air mencapai `>= 100%` (dengan konfirmasi 6 kali pembacaan).
+- **Proteksi *Dry-Run* 8 Detik:** Mematikan pompa otomatis jika dalam 8 detik tidak terjadi kenaikan ketinggian air minimal `>= 2%`.
+- **Kalibrasi NVS Flash:** Nilai kalibrasi wadah disimpan permanen pada `Preferences` (namespace `tandon-cal`).
+- ***Failsafe* Sensor Error:** Memastikan relay dalam keadaan `OFF` saat sensor gagal membaca.
 
-- `WiFi` & `Preferences` (bawaan ESP32 Arduino Core)
-- `PubSubClient` (by Nick O'Leary)
-- `ArduinoJson` (v7.x)
+## Dependensi & Upload (Arduino IDE)
 
-## Konfigurasi Awal
+- **Library:** `WiFi`, `Preferences` (bawaan ESP32 Arduino Core), `PubSubClient`, dan `ArduinoJson`.
+- **Serial Monitor:** Gunakan baud rate **`115200`**.
 
-Edit `esp32-firmware/config.h`:
-- `WIFI_SSID` & `WIFI_PASSWORD`
-- `MQTT_BROKER` (`"broker.emqx.io"`), `MQTT_PORT` (`1883`), `MQTT_PREFIX` (`"smartwell/qolbun"`)
+## Kontrak Topik & Payload MQTT (`broker.emqx.io:1883`)
 
-## Topik MQTT
-
-Dengan prefix default `smartwell/qolbun`:
-
-- **Publish (ESP32 → Dashboard)**
-  - `smartwell/qolbun/status` — Payload JSON status sensor, pompa, alarm, dan `config` setiap 1 detik serta saat ada perubahan perintah.
-- **Subscribe (Dashboard → ESP32)**
-  - `smartwell/qolbun/cmd/pump` — `"ON"` atau `"OFF"`
-  - `smartwell/qolbun/cmd/mode` — `"AUTO"` atau `"MANUAL"`
-  - `smartwell/qolbun/cmd/reset` — `"RESET"` (mereset alarm aktif)
-  - `smartwell/qolbun/cmd/calibrate` — `"EMPTY"` atau `"FULL"` (rekam jarak sensor saat ini ke NVS)
-  - `smartwell/qolbun/cmd/settings` — JSON konfigurasi threshold & kalibrasi (disimpan permanen ke NVS `Preferences`)
+- **Publish (ESP32 → Web):**
+  - `qolbun/tandon/esp32_01/data` — Payload JSON (`tinggi_cm`, `max_cm`, `persen`, `pompa`, `pompa_str`, `mode`, `dry_run`, `durasi_detik`, `status`) dikirim setiap **500 ms**.
+- **Subscribe (Web → ESP32):**
+  - `qolbun/tandon/esp32_01/mode` — `"AUTO"` / `"MANUAL"`
+  - `qolbun/tandon/esp32_01/pompa` — `"ON"` / `"OFF"`
+  - `qolbun/tandon/esp32_01/reset` — `"RESET"`
+  - `qolbun/tandon/esp32_01/kal_kosong` — `"SET_KOSONG"`
+  - `qolbun/tandon/esp32_01/kal_penuh` — `"SET_PENUH"`
